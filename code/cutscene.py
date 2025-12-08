@@ -9,14 +9,16 @@ class CutsceneManager:
         self.active = False
         self.state = 'SAD' 
         
-        # GÖRSEL LİSTELERİ
+        # --- GÖRSEL LİSTELERİ ---
         self.kid_sad_frames = []
         self.kid_angry_frames = []
         
         self.cat_sad_frames = []
         self.cat_angry_frames = []
         
-        # Aktif kullanılacak kareler
+        self.wolf_sad_frames = []   # [YENİ]
+        self.wolf_angry_frames = [] # [YENİ]
+        
         self.current_frames = [] 
         
         self.load_assets()
@@ -43,27 +45,30 @@ class CutsceneManager:
         self.fade_alpha = 0 
         
     def load_assets(self):
-        # Klasör Bul
         current_dir = os.path.dirname(os.path.abspath(__file__))
         parent_dir = os.path.dirname(current_dir)
         img_dir = os.path.join(parent_dir, 'assets')
         
         print(f"--- CUTSCENE ASSETS YÜKLENİYOR ---")
         
-        # 1. ÇOCUK GÖRSELLERİ (KID - 9 Kare)
+        # 1. ÇOCUK (9 Kare)
         kid_frames = self._load_sequence(img_dir, 'kid', 9, placeholder_color=(200, 0, 0))
         self.kid_sad_frames = kid_frames[0:6]
         self.kid_angry_frames = kid_frames[6:9]
         
-        # 2. KEDİ GÖRSELLERİ (CAT - 11 Kare)
-        # [GÜNCELLEME] Artık 11 kareye kadar bakıyor
+        # 2. KEDİ (11 Kare)
         cat_frames = self._load_sequence(img_dir, 'cat', 11, placeholder_color=(0, 0, 200)) 
-        
-        # cat_1 ... cat_6 (İlk Kısım)
         self.cat_sad_frames = cat_frames[0:6]
-        
-        # cat_7 ... cat_11 (İkinci Kısım)
         self.cat_angry_frames = cat_frames[6:11]
+
+        # 3. KURT (8 Kare) [YENİ]
+        wolf_frames = self._load_sequence(img_dir, 'wolf', 8, placeholder_color=(100, 100, 100))
+        
+        # İlk kısım: 1, 2, 3, 4 (İndeks 0-3)
+        self.wolf_sad_frames = wolf_frames[0:4] 
+        
+        # İkinci kısım: 4, 5, 6, 7, 8 (İndeks 3-7) - 4'ten başladığı için overlap var
+        self.wolf_angry_frames = wolf_frames[3:8]
 
     def _load_sequence(self, folder, prefix, count, placeholder_color):
         frames = []
@@ -103,7 +108,7 @@ class CutsceneManager:
         self.displayed_text = ""
         self.frame_index = 0
         
-        # SEVİYEYE GÖRE İÇERİK SEÇ
+        # SEVİYEYE GÖRE İÇERİK SEÇİMİ
         if self.game.current_level == 1:
             self.current_frames = self.kid_sad_frames
             self.full_text = self.game.lang['scene_sad']
@@ -115,6 +120,13 @@ class CutsceneManager:
             self.full_text = self.game.lang['cat_sad']
             self.btn_left.update_text(self.game.lang['choice_open'])
             self.btn_right.update_text(self.game.lang['choice_close'])
+            
+        elif self.game.current_level == 3:
+            # LEVEL 3 (KURT) AYARLARI
+            self.current_frames = self.wolf_sad_frames 
+            self.full_text = self.game.lang['level3_sad']
+            self.btn_left.update_text(self.game.lang['choice_rebel'])
+            self.btn_right.update_text(self.game.lang['choice_obey'])
 
     def make_choice(self, choice):
         print(f"SEÇİM: {choice}")
@@ -125,12 +137,16 @@ class CutsceneManager:
         self.frame_index = 0
         
         if self.game.current_level == 1:
-            if choice == 'left': self.full_text = self.game.lang['result_take'] # Take
-            else: self.full_text = self.game.lang['result_forgive'] # Forgive
+            if choice == 'left': self.full_text = self.game.lang['result_take'] 
+            else: self.full_text = self.game.lang['result_forgive'] 
             
         elif self.game.current_level == 2:
-            if choice == 'left': self.full_text = self.game.lang['result_open'] # Open
-            else: self.full_text = self.game.lang['result_close'] # Close
+            if choice == 'left': self.full_text = self.game.lang['result_open'] 
+            else: self.full_text = self.game.lang['result_close'] 
+
+        elif self.game.current_level == 3:
+            if choice == 'left': self.full_text = self.game.lang['result_rebel'] 
+            else: self.full_text = self.game.lang['result_obey']
 
     def update(self):
         current_time = pygame.time.get_ticks()
@@ -140,25 +156,30 @@ class CutsceneManager:
             self.btn_left.check_hover(mouse_pos)
             self.btn_right.check_hover(mouse_pos)
 
-        # ANİMASYON SEÇİMİ
+        # ANİMASYON SEÇİMİ (LEVELA GÖRE)
         target_anim_set = []
         
-        # Hangi set? (Kid vs Cat)
-        sad_set = self.kid_sad_frames if self.game.current_level == 1 else self.cat_sad_frames
-        angry_set = self.kid_angry_frames if self.game.current_level == 1 else self.cat_angry_frames
+        # Varsayılanlar
+        sad_set = self.kid_sad_frames
+        angry_set = self.kid_angry_frames
+        
+        if self.game.current_level == 2:
+            sad_set = self.cat_sad_frames
+            angry_set = self.cat_angry_frames
+        elif self.game.current_level == 3: # [YENİ]
+            sad_set = self.wolf_sad_frames
+            angry_set = self.wolf_angry_frames
         
         if self.state == 'SAD':
             target_anim_set = sad_set
-            self.anim_loop = False # Loop KAPALI (Son karede donar)
+            self.anim_loop = False
         elif self.state in ['ANGRY', 'CHOOSING']:
             target_anim_set = angry_set
-            self.anim_loop = False # Loop KAPALI (Son karede donar)
+            self.anim_loop = False 
         elif self.state == 'ENDING':
-            # Sol buton (Take/Open) seçildiyse Fade Out için sad set kullanılır
             if self.choice_made == 'left':
                 target_anim_set = sad_set
             else:
-                # Sağ buton (Forgive/Close) seçildiyse ilk kare donar
                 target_anim_set = [sad_set[0]]
             self.anim_loop = False
             
@@ -170,7 +191,6 @@ class CutsceneManager:
                 if self.anim_loop:
                      self.frame_index = (self.frame_index + 1) % len(self.current_frames)
                 else:
-                    # Loop yoksa: Son kareye gelmediyse ilerle, geldiyse DUR.
                     if self.frame_index < len(self.current_frames) - 1:
                         self.frame_index += 1
                 self.anim_timer = current_time
@@ -182,7 +202,7 @@ class CutsceneManager:
                 self.char_index += 1
                 self.text_timer = current_time
         
-        # Toz Olma Efekti (Sadece sol seçimde)
+        # Toz Olma Efekti
         if self.state == 'ENDING' and self.choice_made == 'left':
             if self.fade_alpha < 255:
                 self.fade_alpha += 2
@@ -192,9 +212,10 @@ class CutsceneManager:
             if self.char_index >= len(self.full_text):
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     self.state = 'ANGRY'
-                    # Seviyeye göre angry metni
+                    
                     if self.game.current_level == 1: self.full_text = self.game.lang['scene_angry']
-                    else: self.full_text = self.game.lang['cat_angry']
+                    elif self.game.current_level == 2: self.full_text = self.game.lang['cat_angry']
+                    elif self.game.current_level == 3: self.full_text = self.game.lang['level3_angry'] # [YENİ]
                     
                     self.displayed_text = ""
                     self.char_index = 0
@@ -213,8 +234,10 @@ class CutsceneManager:
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     if self.game.current_level == 1:
                         self.game.start_level_2()
+                    elif self.game.current_level == 2:
+                        self.game.start_level_3()
                     else:
-                        print("OYUN BİTTİ - TEŞEKKÜRLER")
+                        print("OYUN SONA ERDİ - DEMO BİTTİ")
                         self.game.start_game() 
 
     def draw(self, surface):

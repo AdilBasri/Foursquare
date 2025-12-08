@@ -18,57 +18,80 @@ class Grid:
                     'is_target': False,    
                     'is_collected': False, 
                     'is_wrong': False,
-                    # Level 2 için özellikler
-                    'is_trap': False, 
+                    'is_trap': False,
+                    'is_safe': False 
                 })
+        
+        # LEVEL 3: Desenin ne kadar kaydığını tutan değişken
+        self.pattern_offset = 0
 
     def reset_puzzle(self, level=1):
-        """Seviyeye göre bulmacayı kur"""
         # Temizle
         for cell in self.cells:
             cell['is_target'] = False
             cell['is_collected'] = False
             cell['is_wrong'] = False
             cell['is_trap'] = False
+            cell['is_safe'] = False
             cell['color'] = TILE_EMPTY
 
         all_coords = [(c['grid_pos']) for c in self.cells]
         
         if level == 1:
-            # LEVEL 1: 6 sabit hedef
             targets = random.sample(all_coords, 6)
             for cell in self.cells:
-                if cell['grid_pos'] in targets:
-                    cell['is_target'] = True
+                if cell['grid_pos'] in targets: cell['is_target'] = True
         
         elif level == 2:
-            # LEVEL 2: Kuantum (Sürekli değişen)
-            # Rastgele 6 hedef seçiyoruz ama bunlar gizli kalacak
-            # Ayrıca geri kalanların bazıları "Tuzak" olacak
             targets = random.sample(all_coords, 6)
-            
             for cell in self.cells:
-                if cell['grid_pos'] in targets:
-                    cell['is_target'] = True
+                if cell['grid_pos'] in targets: cell['is_target'] = True
                 else:
-                    # Hedef olmayanların %50'si tuzak olsun
-                    if random.random() < 0.5:
-                        cell['is_trap'] = True
+                    if random.random() < 0.5: cell['is_trap'] = True
+                    
+        elif level == 3:
+            # LEVEL 3: Başlangıç
+            self.pattern_offset = 0
+            self.apply_survival_pattern()
+
+    def apply_survival_pattern(self):
+        """
+        Level 3: Matematiksel Desen (YYXYYX)
+        2 Güvenli, 1 Lav, 2 Güvenli, 1 Lav şeklinde döngü yaratır.
+        """
+        for cell in self.cells:
+            col, row = cell['grid_pos']
+            
+            # Her satır, bir üsttekine göre kayık olsun (Çapraz efekt)
+            # pattern_offset ise zamanla tüm deseni kaydırır
+            # Eksi (-) kullanarak desenin yukarıdan aşağı akıyormuş gibi görünmesini sağlarız
+            effective_shift = (row - self.pattern_offset) % GRID_SIZE
+            
+            # Modülo 6 (Grid Boyutu) içinde yerini bul
+            pattern_val = (col - effective_shift) % 6
+            
+            # DESEN TANIMI:
+            # 0, 1 -> Güvenli (YY)
+            # 2    -> Lav (X)
+            # 3, 4 -> Güvenli (YY)
+            # 5    -> Lav (X)
+            if pattern_val in [0, 1, 3, 4]:
+                cell['is_safe'] = True
+            else:
+                cell['is_safe'] = False
+
+    def shift_pattern(self):
+        """Level 3: Deseni zamanla kaydır"""
+        self.pattern_offset += 1 # Deseni ilerlet
+        self.apply_survival_pattern()
 
     def shuffle_uncollected(self):
-        """Level 2'ye özel: Toplanmamış her şeyi karıştır! (Kuantum etkisi)"""
         uncollected_cells = [c for c in self.cells if not c['is_collected']]
-        
-        # Mevcut durumları kaydet (kaç hedef, kaç tuzak var?)
         target_count = sum(1 for c in uncollected_cells if c['is_target'])
         trap_count = sum(1 for c in uncollected_cells if c['is_trap'])
         neutral_count = len(uncollected_cells) - target_count - trap_count
-        
-        # Havuzu oluştur
         pool = ['target'] * target_count + ['trap'] * trap_count + ['neutral'] * neutral_count
         random.shuffle(pool)
-        
-        # Hücrelere yeniden dağıt
         for i, cell in enumerate(uncollected_cells):
             state = pool[i]
             cell['is_target'] = (state == 'target')
@@ -81,30 +104,36 @@ class Grid:
             border_w = 1
             
             if level == 1:
-                # LEVEL 1 MANTIĞI
                 if cell['is_collected']: fill_color = TILE_COLLECTED
                 elif cell['is_wrong']: fill_color = TILE_WRONG
                 elif show_targets and cell['is_target']: fill_color = TILE_TARGET
             
             elif level == 2:
-                # LEVEL 2 MANTIĞI (KUANTUM)
-                if cell['is_collected']: 
-                    fill_color = TILE_COLLECTED
-                elif cell['is_wrong']:
-                    fill_color = TILE_WRONG
+                if cell['is_collected']: fill_color = TILE_COLLECTED
+                elif cell['is_wrong']: fill_color = TILE_WRONG
                 elif show_targets:
-                    # Gözlem yapıldığında (Shift) gerçek yüzlerini göster
                     if cell['is_target']: fill_color = TILE_QUANTUM_SAFE
                     elif cell['is_trap']: fill_color = TILE_QUANTUM_TRAP
                     else: fill_color = TILE_UNKNOWN
+                else: fill_color = TILE_UNKNOWN
+            
+            elif level == 3:
+                # LEVEL 3: Survival Renkleri
+                if cell['is_safe']:
+                    fill_color = TILE_SAFE_ZONE 
                 else:
-                    # Gözlem yoksa hepsi Kapalı Kutu
-                    fill_color = TILE_UNKNOWN
+                    fill_color = TILE_LAVA 
+                
+                # Eğer oyuncu LAVA üzerindeyse belirgin uyarı ver
+                if cell['grid_pos'] == player_grid_pos and not cell['is_safe']:
+                    border_c = (255, 255, 255) # Beyaz
+                    border_w = 5
 
-            # Oyuncu üzerindeyse
+            # Oyuncu highlight
             if cell['grid_pos'] == player_grid_pos:
-                if not cell['is_collected'] and not cell['is_wrong']:
-                    fill_color = TILE_ACTIVE
+                if level != 3: 
+                    if not cell['is_collected'] and not cell['is_wrong']:
+                        fill_color = TILE_ACTIVE
                 border_c = TILE_ACTIVE_BORDER
                 border_w = 3
 

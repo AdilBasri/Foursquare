@@ -19,7 +19,7 @@ class Game:
         self.screen = pygame.Surface((WIDTH, HEIGHT))
         self.clock = pygame.time.Clock()
         
-        # Screen Shake
+        # Shake
         self.shake_duration = 0
         self.shake_intensity = 0
         self.display_offset = [0, 0]
@@ -42,17 +42,16 @@ class Game:
         self.MODE_BATTLE = 'battle'
         self.game_mode = self.MODE_EXPLORE
         
-        # Seviye Takibi
+        # Seviye
         self.current_level = 1 
         
-        # --- RPG ÖĞELERİ ---
+        # RPG
         self.max_sanity = 100.0
         self.sanity = 100.0
         self.reveal_active_timer = 0 
-        # [YENİ] Sanity Yenilenme Hızı (Her frame 0.06 puan dolar -> Saniyede ~3.6 Puan)
         self.sanity_regen_rate = 0.06 
         
-        # Bulmaca Durumları
+        # Puzzle
         self.PUZZLE_IDLE = 'idle'
         self.PUZZLE_COUNTDOWN = 'countdown'
         self.PUZZLE_REVEAL = 'reveal'
@@ -67,14 +66,19 @@ class Game:
         self.tile_wait_timer = 0
         self.last_grid_pos = (-1, -1)
         
+        # Survival
+        self.survival_timer = 0
+        self.survival_speed = 800
+        self.survival_rounds = 0
+        self.pattern_loops = 0
+        
         self.count_font = pygame.font.Font(None, 200)
         
-        # Görsel Efektler
+        # Görsel
         self.fade_surface = pygame.Surface((WIDTH, HEIGHT))
         self.fade_surface.fill(BLACK)
         self.fade_alpha = 0
         
-        # Başlatıcılar
         self.init_intro()
         self.init_menu()
         self.init_settings()
@@ -86,7 +90,6 @@ class Game:
         self.game_ui = GameUI(self)
         self.cutscene_manager = CutsceneManager(self)
 
-    # --- INIT FONKSİYONLARI ---
     def init_intro(self):
         self.intro_scroll = IntroScroll(self.lang['intro_text'], self.switch_to_menu)
     def init_menu(self):
@@ -110,7 +113,6 @@ class Game:
 
     def switch_to_menu(self): self.current_state = self.STATE_MENU
 
-    # --- OYUN BAŞLATMA ---
     def start_game(self):
         self.fade_alpha = 255
         self.current_level = 1 
@@ -134,13 +136,27 @@ class Game:
         self.game_mode = self.MODE_EXPLORE
         self.current_state = self.STATE_GAME
         self.lang['level_1_name'] = self.lang['level_2_name']
-        
         self.sanity = self.max_sanity
         self.puzzle_stage = 0
         self.battle_system.stop_battle()
-        
-        print("BÖLÜM 2 BAŞLADI: Kuantum Mekaniği Aktif")
+        print("BÖLÜM 2 BAŞLADI")
         self.start_puzzle_sequence()
+
+    def start_level_3(self):
+        self.fade_alpha = 255
+        self.current_level = 3
+        self.game_mode = self.MODE_EXPLORE
+        self.current_state = self.STATE_GAME
+        self.lang['level_1_name'] = "BÖLÜM 3: KONFORMİZM"
+        self.sanity = self.max_sanity
+        self.puzzle_stage = 0
+        self.battle_system.stop_battle()
+        self.survival_rounds = 0
+        self.pattern_loops = 0
+        self.survival_speed = 800
+        self.grid.reset_puzzle(level=3)
+        self.puzzle_state = self.PUZZLE_PLAY 
+        print("BÖLÜM 3 BAŞLADI")
 
     def start_puzzle_sequence(self):
         self.grid.reset_puzzle(level=self.current_level)
@@ -166,12 +182,10 @@ class Game:
     def game_over_reset(self):
         print("KAYBETTİN! Başa sarılıyor...")
         self.trigger_shake(20, 500)
-        if self.current_level == 1:
-            self.start_game()
-        else:
-            self.start_level_2()
+        if self.current_level == 1: self.start_game()
+        elif self.current_level == 2: self.start_level_2()
+        elif self.current_level == 3: self.start_level_3()
 
-    # --- AYARLAR ---
     def open_settings(self): self.current_state = self.STATE_SETTINGS
     def quit_game(self): pygame.quit(); sys.exit()
     def toggle_fullscreen(self):
@@ -194,22 +208,45 @@ class Game:
         self.intro_scroll = IntroScroll(self.lang['intro_text'], self.switch_to_menu)
     def get_fs_text(self): return self.lang['fullscreen'] + (self.lang['on'] if self.fullscreen else self.lang['off'])
 
-    # --- ANA MANTIK UPDATE ---
     def update_explore_logic(self):
         current_time = pygame.time.get_ticks()
-        
-        # Reveal Timer 
         force_reveal = False
         if current_time - self.reveal_active_timer < REVEAL_DURATION:
             force_reveal = True
-        
-        # [YENİ] PASİF SANITY YENİLENMESİ
-        # Eğer reveal açık değilse ve oyun oynanıyorsa Sanity yavaşça dolar
+            
         if self.puzzle_state == self.PUZZLE_PLAY and not force_reveal:
             if self.sanity < self.max_sanity:
                 self.sanity += self.sanity_regen_rate
-                if self.sanity > self.max_sanity:
-                    self.sanity = self.max_sanity
+                if self.sanity > self.max_sanity: self.sanity = self.max_sanity
+
+        if self.current_level == 3 and self.puzzle_state == self.PUZZLE_PLAY:
+            if current_time - self.survival_timer > self.survival_speed:
+                self.survival_timer = current_time
+                self.grid.shift_pattern()
+                
+                player_pos = (self.player.grid_x, self.player.grid_y)
+                is_safe = False
+                for cell in self.grid.cells:
+                    if cell['grid_pos'] == player_pos and cell['is_safe']:
+                        is_safe = True
+                        break
+                
+                if not is_safe:
+                    print("GÜVENLİ ALANDAN ÇIKTIN!")
+                    self.trigger_shake(20, 300)
+                    self.game_over_reset()
+                else:
+                    self.pattern_loops += 1
+                    if self.pattern_loops >= 12:
+                        self.pattern_loops = 0
+                        self.survival_rounds += 1
+                        self.survival_speed -= 100 
+                        self.trigger_shake(10, 200)
+                        self.sanity += 25
+                        if self.sanity > self.max_sanity: self.sanity = self.max_sanity
+                        if self.survival_rounds >= 3:
+                            self.trigger_battle()
+            return False 
 
         if self.puzzle_state == self.PUZZLE_COUNTDOWN:
             if current_time - self.puzzle_timer > 1000:
@@ -218,12 +255,10 @@ class Game:
                 if self.countdown_val <= 0:
                     self.puzzle_state = self.PUZZLE_REVEAL
                     self.puzzle_timer = current_time
-
         elif self.puzzle_state == self.PUZZLE_REVEAL:
             if current_time - self.puzzle_timer > 1500:
                 self.puzzle_state = self.PUZZLE_PLAY
                 self.tile_wait_timer = 0
-                
         elif self.puzzle_state == self.PUZZLE_PLAY:
             px = self.player.rect.centerx
             py = self.player.rect.centery
@@ -231,9 +266,7 @@ class Game:
             gy = int((py - START_Y) // (CELL_SIZE + GRID_GAP))
             gx = max(0, min(gx, GRID_SIZE - 1))
             gy = max(0, min(gy, GRID_SIZE - 1))
-            
             current_grid_pos = (gx, gy)
-            
             if self.player.is_moving or current_grid_pos != self.last_grid_pos:
                 self.tile_wait_timer = 0
                 self.last_grid_pos = current_grid_pos
@@ -242,53 +275,42 @@ class Game:
                 if self.tile_wait_timer >= 1000:
                     self.tile_wait_timer = 0
                     self.check_tile(current_grid_pos)
-                    
         return force_reveal
 
     def check_tile(self, pos):
+        if self.current_level == 3: return
         target_cell = None
         for cell in self.grid.cells:
             if cell['grid_pos'] == pos:
                 target_cell = cell
                 break
-        
         if not target_cell: return
         if target_cell['is_collected'] or target_cell['is_wrong']: return
 
         if target_cell['is_target']:
-            # DOĞRU HEDEF
             target_cell['is_collected'] = True
             self.collected_count += 1
             self.trigger_shake(2, 50)
-            
-            # --- LEVEL 2 ÖZEL: KUANTUM KARIŞTIRMA ---
             if self.current_level == 2:
                 self.grid.shuffle_uncollected()
                 self.trigger_shake(5, 100)
-            
             if self.collected_count >= 6:
                 print(f"AŞAMA {self.puzzle_stage + 1} TAMAMLANDI!")
                 self.puzzle_stage += 1
                 self.trigger_shake(10, 300) 
-                
-                # [YENİ] BÖLÜM GEÇİŞİNDE SANITY ÖDÜLÜ (+25 Puan / 1 Kullanım Hakkı)
                 self.sanity += 25
                 if self.sanity > self.max_sanity: self.sanity = self.max_sanity
-                
                 if self.puzzle_stage >= 3:
                     self.trigger_battle()
                 else:
                     self.start_puzzle_sequence()
         else:
-            # YANLIŞ HEDEF
             is_trap = target_cell.get('is_trap', False)
             damage = 2 if is_trap else 1 
-            
             target_cell['is_wrong'] = True
-            self.mistake_count += damage # Tuzaklar daha fazla hata puanı
+            self.mistake_count += damage
             self.trigger_shake(10, 200)
-            
-            if self.mistake_count > 1: # 2 Hata hakkı
+            if self.mistake_count > 1:
                 self.game_over_reset()
 
     def run(self):
@@ -300,24 +322,17 @@ class Game:
     def events(self):
         for event in pygame.event.get():
             if event.type == pygame.QUIT: self.quit_game()
-            
             if self.current_state == self.STATE_INTRO:
                 if event.type == pygame.KEYDOWN or event.type == pygame.MOUSEBUTTONDOWN: self.switch_to_menu()
-                
             elif self.current_state == self.STATE_MENU:
                 for btn in self.menu_buttons: btn.handle_event(event)
-                
             elif self.current_state == self.STATE_SETTINGS:
                 for btn in self.settings_buttons: btn.handle_event(event)
-                
             elif self.current_state == self.STATE_CUTSCENE:
                 self.cutscene_manager.handle_event(event)
-                
             elif self.current_state == self.STATE_GAME:
                 if event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE: self.switch_to_menu()
-                    
-                    # --- SANITY (BAS-ÇEK) ---
                     if event.key in [pygame.K_LSHIFT, pygame.K_RSHIFT]:
                         if self.game_mode == self.MODE_EXPLORE and self.puzzle_state == self.PUZZLE_PLAY:
                             if self.sanity >= SANITY_COST:
@@ -335,60 +350,45 @@ class Game:
             if self.shake_duration <= 0: self.display_offset = [0, 0]
         
         mouse_pos = pygame.mouse.get_pos()
-
         if self.current_state == self.STATE_INTRO: self.intro_scroll.update()
-        
         elif self.current_state in [self.STATE_MENU, self.STATE_SETTINGS]:
             buttons = self.menu_buttons if self.current_state == self.STATE_MENU else self.settings_buttons
             for btn in buttons: btn.check_hover(mouse_pos)
-            
         elif self.current_state == self.STATE_CUTSCENE:
             self.cutscene_manager.update()
-            
         elif self.current_state == self.STATE_GAME:
             if self.fade_alpha > 0: self.fade_alpha -= 5
-            
             if self.game_mode == self.MODE_EXPLORE:
                 self.all_sprites.update()
                 force_reveal = self.update_explore_logic() 
-                
                 show_targets = (self.puzzle_state == self.PUZZLE_REVEAL) or force_reveal
-                
                 px = self.player.rect.centerx
                 py = self.player.rect.centery
                 vx = int((px - START_X) // (CELL_SIZE + GRID_GAP))
                 vy = int((py - START_Y) // (CELL_SIZE + GRID_GAP))
                 vx = max(0, min(vx, GRID_SIZE - 1))
                 vy = max(0, min(vy, GRID_SIZE - 1))
-                
                 self.grid.update((vx, vy), show_targets=show_targets, level=self.current_level)
-                
             elif self.game_mode == self.MODE_BATTLE:
                 self.battle_system.update()
 
     def draw(self):
         self.screen.fill(BG_COLOR)
-        
         if self.current_state == self.STATE_INTRO: self.intro_scroll.draw(self.screen)
-        
         elif self.current_state == self.STATE_MENU:
             self.menu_title.draw(self.screen)
             for btn in self.menu_buttons: btn.draw(self.screen)
-            
         elif self.current_state == self.STATE_SETTINGS:
             self.settings_title.draw(self.screen)
             for btn in self.settings_buttons: btn.draw(self.screen)
-            
         elif self.current_state == self.STATE_CUTSCENE:
             self.grid.draw(self.screen)
             self.cutscene_manager.draw(self.screen)
-            
         elif self.current_state == self.STATE_GAME:
             self.grid.draw(self.screen)
             if self.game_mode == self.MODE_EXPLORE: self.player.draw_shadow(self.screen)
             self.all_sprites.draw(self.screen)
             self.game_ui.draw(self.screen)
-            
             if self.game_mode == self.MODE_EXPLORE and self.puzzle_state == self.PUZZLE_COUNTDOWN:
                 count_text = str(self.countdown_val)
                 text_surf = self.count_font.render(count_text, True, ACCENT_YELLOW)
@@ -396,7 +396,6 @@ class Game:
                 center_y = START_Y + GRID_HEIGHT // 2
                 rect = text_surf.get_rect(center=(center_x, center_y))
                 self.screen.blit(text_surf, rect)
-            
             if self.game_mode == self.MODE_EXPLORE and self.puzzle_state == self.PUZZLE_PLAY:
                 if self.tile_wait_timer > 0 and not self.player.is_moving:
                     ratio = self.tile_wait_timer / 1000.0
@@ -405,11 +404,9 @@ class Game:
                     radius = 30
                     rect = pygame.Rect(cx - radius, cy - radius, radius * 2, radius * 2)
                     pygame.draw.arc(self.screen, ACCENT_YELLOW, rect, 0, 6.28 * ratio, 4)
-
             if self.fade_alpha > 0:
                 self.fade_surface.set_alpha(self.fade_alpha)
                 self.screen.blit(self.fade_surface, (0, 0))
-        
         self.window.blit(self.screen, self.display_offset)
         pygame.display.flip()
         self.clock.tick(FPS)

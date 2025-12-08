@@ -33,15 +33,20 @@ TILE_BORDER = (60, 65, 75)
 TILE_ACTIVE = (55, 60, 70) 
 TILE_ACTIVE_BORDER = (255, 215, 0)
 
-# Bulmaca Renkleri (Level 1)
+# Bulmaca Renkleri
 TILE_TARGET = (0, 150, 255)    
 TILE_COLLECTED = (50, 200, 100)
 TILE_WRONG = (200, 50, 50)     
 
-# Bulmaca Renkleri (Level 2 - Kuantum)
-TILE_UNKNOWN = (80, 80, 90)     # Kapalı Kutu Rengi (Gri)
-TILE_QUANTUM_SAFE = (0, 255, 150) # Güvenli (Yeşil neon)
-TILE_QUANTUM_TRAP = (255, 0, 100) # Tuzak (Pembe neon)
+# Level 2 (Kuantum)
+TILE_UNKNOWN = (80, 80, 90)     
+TILE_QUANTUM_SAFE = (0, 255, 150) 
+TILE_QUANTUM_TRAP = (255, 0, 100) 
+
+# Level 3 (Konformizm)
+TILE_LAVA = (200, 50, 50)       
+TILE_SAFE_ZONE = (100, 200, 255)
+SURVIVAL_SPEED = 800            
 
 # UI
 PANEL_BG = (15, 17, 20)
@@ -56,7 +61,7 @@ SANITY_BAR_BG = (10, 10, 40)
 SANITY_BAR_FILL = (60, 100, 220)  
 BORDER_COLOR = (200, 200, 200)
 
-# --- OYNANIŞ AYARLARI ---
+# Oynanış
 SANITY_COST = 25      
 REVEAL_DURATION = 2000 
 
@@ -72,8 +77,12 @@ LANGUAGES = {
         'language': 'DİL: TÜRKÇE',
         'on': 'AÇIK',
         'off': 'KAPALI',
+        
+        # BÖLÜM İSİMLERİ
         'level_1_name': 'BÖLÜM 1: ÇOCUKLAR',
         'level_2_name': "BÖLÜM 2: SCHRÖDINGER'İN KEDİSİ",
+        'level_3_name': "BÖLÜM 3: KONFORMİZM", # [YENİ]
+        
         'hp_bar_text': 'YAŞAMA HEVESİ',
         'sanity_bar_text': 'AKIL SAĞLIĞI',
         'intro_text': ["Başlangıçta sadece kareler vardı...", "Yolunu bul..."],
@@ -94,11 +103,18 @@ LANGUAGES = {
         'result_open': "Gerçeklik çöktü. Belirsizlik bitti ama büyü de bozuldu. Artık sadece sıradan bir kedi.",
         'result_close': "Sonsuz potansiyel korundu. O hem her şey, hem de hiçbir şey olarak kaldı.",
         
+        # Cutscene 3 (Konformizm - Placeholder)
+        'level3_sad': "Herkes aynı yöne gidiyor... Durursam ezilirim. Sürüden ayrılanı kurt kapar diyorlar.",
+        'level3_angry': "Ama bu yol benim yolum değil! Neden başkalarının ayak izlerine basmak zorundayım?",
+        'choice_rebel': 'İSYAN ET',
+        'choice_obey': 'UYUM SAĞLA',
+        'result_rebel': "Zincirlerini kırdı ama yalnız kaldı. Özgürlüğün bedeli ağır bir sessizlikti.",
+        'result_obey': "Kalabalığın içinde kayboldu. Artık güvende ama kendisi değil.",
+        
         'btn_continue': "Devam etmek için tıkla >>",
         'btn_next_level': "Diğer Bölüme Geç >>"
     },
     'en': {
-        # (İngilizce kısımları da benzer mantıkla doldurulabilir, yer kaplamaması için geçiyorum)
         'title': 'FOURSQUARE',
         'start': 'START',
         'settings': 'SETTINGS',
@@ -110,16 +126,20 @@ LANGUAGES = {
         'off': 'OFF',
         'level_1_name': 'LEVEL 1: KIDS',
         'level_2_name': "LEVEL 2: SCHRÖDINGER'S CAT",
+        'level_3_name': "LEVEL 3: CONFORMISM",
         'hp_bar_text': 'WILL TO LIVE',
         'sanity_bar_text': 'SANITY',
         'intro_text': ["In the beginning...", "Find your way..."],
         'scene_sad': "...", 'scene_angry': "...",
-        'cat_sad': "Am I alive or dead?", 'cat_angry': "I hate this uncertainty!",
-        'choice_take': 'TAKE EVERYTHING', 'choice_forgive': 'FORGIVE',
-        'choice_open': 'OPEN BOX', 'choice_close': 'KEEP CLOSED',
+        'cat_sad': "...", 'cat_angry': "...",
+        'choice_take': 'TAKE', 'choice_forgive': 'FORGIVE',
+        'choice_open': 'OPEN', 'choice_close': 'CLOSE',
+        'choice_rebel': 'REBEL', 'choice_obey': 'OBEY',
         'result_take': "...", 'result_forgive': "...",
         'result_open': "...", 'result_close': "...",
-        'btn_continue': "Click to continue >>",
+        'result_rebel': "...", 'result_obey': "...",
+        'level3_sad': "...", 'level3_angry': "...",
+        'btn_continue': "Continue >>",
         'btn_next_level': "Next Level >>"
     }
 }
