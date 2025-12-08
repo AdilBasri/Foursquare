@@ -16,8 +16,11 @@ class CutsceneManager:
         self.cat_sad_frames = []
         self.cat_angry_frames = []
         
-        self.wolf_sad_frames = []   # [YENİ]
-        self.wolf_angry_frames = [] # [YENİ]
+        self.wolf_sad_frames = []   
+        self.wolf_angry_frames = [] 
+        
+        self.dog_sad_frames = []   # [YENİ]
+        self.dog_angry_frames = [] # [YENİ]
         
         self.current_frames = [] 
         
@@ -61,14 +64,15 @@ class CutsceneManager:
         self.cat_sad_frames = cat_frames[0:6]
         self.cat_angry_frames = cat_frames[6:11]
 
-        # 3. KURT (8 Kare) [YENİ]
+        # 3. KURT (8 Kare)
         wolf_frames = self._load_sequence(img_dir, 'wolf', 8, placeholder_color=(100, 100, 100))
-        
-        # İlk kısım: 1, 2, 3, 4 (İndeks 0-3)
         self.wolf_sad_frames = wolf_frames[0:4] 
-        
-        # İkinci kısım: 4, 5, 6, 7, 8 (İndeks 3-7) - 4'ten başladığı için overlap var
         self.wolf_angry_frames = wolf_frames[3:8]
+        
+        # 4. KÖPEK (9 Kare) [YENİ]
+        dog_frames = self._load_sequence(img_dir, 'dog', 9, placeholder_color=(200, 200, 50))
+        self.dog_sad_frames = dog_frames[0:5] 
+        self.dog_angry_frames = dog_frames[5:9]
 
     def _load_sequence(self, folder, prefix, count, placeholder_color):
         frames = []
@@ -122,11 +126,16 @@ class CutsceneManager:
             self.btn_right.update_text(self.game.lang['choice_close'])
             
         elif self.game.current_level == 3:
-            # LEVEL 3 (KURT) AYARLARI
             self.current_frames = self.wolf_sad_frames 
             self.full_text = self.game.lang['level3_sad']
             self.btn_left.update_text(self.game.lang['choice_rebel'])
             self.btn_right.update_text(self.game.lang['choice_obey'])
+            
+        elif self.game.current_level == 4: # [YENİ]
+            self.current_frames = self.dog_sad_frames
+            self.full_text = self.game.lang['dog_sad']
+            self.btn_left.update_text(self.game.lang['choice_break'])
+            self.btn_right.update_text(self.game.lang['choice_stay'])
 
     def make_choice(self, choice):
         print(f"SEÇİM: {choice}")
@@ -147,6 +156,10 @@ class CutsceneManager:
         elif self.game.current_level == 3:
             if choice == 'left': self.full_text = self.game.lang['result_rebel'] 
             else: self.full_text = self.game.lang['result_obey']
+            
+        elif self.game.current_level == 4: # [YENİ]
+            if choice == 'left': self.full_text = self.game.lang['result_break'] 
+            else: self.full_text = self.game.lang['result_stay']
 
     def update(self):
         current_time = pygame.time.get_ticks()
@@ -159,16 +172,16 @@ class CutsceneManager:
         # ANİMASYON SEÇİMİ (LEVELA GÖRE)
         target_anim_set = []
         
-        # Varsayılanlar
-        sad_set = self.kid_sad_frames
-        angry_set = self.kid_angry_frames
-        
-        if self.game.current_level == 2:
-            sad_set = self.cat_sad_frames
-            angry_set = self.cat_angry_frames
-        elif self.game.current_level == 3: # [YENİ]
-            sad_set = self.wolf_sad_frames
-            angry_set = self.wolf_angry_frames
+        if self.game.current_level == 1:
+            sad_set, angry_set = self.kid_sad_frames, self.kid_angry_frames
+        elif self.game.current_level == 2:
+            sad_set, angry_set = self.cat_sad_frames, self.cat_angry_frames
+        elif self.game.current_level == 3:
+            sad_set, angry_set = self.wolf_sad_frames, self.wolf_angry_frames
+        elif self.game.current_level == 4:
+            sad_set, angry_set = self.dog_sad_frames, self.dog_angry_frames
+        else:
+            sad_set, angry_set = self.kid_sad_frames, self.kid_angry_frames # Default
         
         if self.state == 'SAD':
             target_anim_set = sad_set
@@ -212,10 +225,10 @@ class CutsceneManager:
             if self.char_index >= len(self.full_text):
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     self.state = 'ANGRY'
-                    
                     if self.game.current_level == 1: self.full_text = self.game.lang['scene_angry']
                     elif self.game.current_level == 2: self.full_text = self.game.lang['cat_angry']
-                    elif self.game.current_level == 3: self.full_text = self.game.lang['level3_angry'] # [YENİ]
+                    elif self.game.current_level == 3: self.full_text = self.game.lang['level3_angry']
+                    elif self.game.current_level == 4: self.full_text = self.game.lang['dog_angry']
                     
                     self.displayed_text = ""
                     self.char_index = 0
@@ -232,15 +245,20 @@ class CutsceneManager:
         elif self.state == 'ENDING':
              if self.char_index >= len(self.full_text):
                 if event.type == pygame.MOUSEBUTTONDOWN:
+                    # --- GEÇİŞ MANTIĞI ---
                     if self.game.current_level == 1:
                         self.game.start_level_2()
                     elif self.game.current_level == 2:
                         self.game.start_level_3()
-                    else:
-                        print("OYUN SONA ERDİ - DEMO BİTTİ")
-                        self.game.start_game() 
-
+                    elif self.game.current_level == 3:
+                        self.game.start_level_4()
+                    elif self.game.current_level == 4:
+                        # [DÜZELTME] Level 4 bitince Menüye dön
+                        print("4. BÖLÜM BİTTİ - DEVAMI YAKINDA...")
+                        self.game.switch_to_menu()
+                        
     def draw(self, surface):
+        # ... (Aynı kalıyor)
         overlay = pygame.Surface((WIDTH, HEIGHT))
         overlay.fill(BLACK)
         overlay.set_alpha(240)
@@ -260,7 +278,6 @@ class CutsceneManager:
             rect = img.get_rect(center=(cx, cy))
             surface.blit(img, rect)
         
-        # METİN KUTUSU
         text_y = cy + 250 
         words = self.displayed_text.split(' ')
         lines = []
@@ -288,5 +305,7 @@ class CutsceneManager:
             self.btn_right.draw(surface)
             
         if self.state == 'ENDING' and self.char_index >= len(self.full_text):
-             end_surf = self.font.render(self.game.lang['btn_next_level'], True, ACCENT_YELLOW)
+             # Sonraki aşama yazısı
+             end_text = self.game.lang['btn_next_level'] if self.game.current_level < 4 else "ANA MENÜ >>"
+             end_surf = self.font.render(end_text, True, ACCENT_YELLOW)
              surface.blit(end_surf, (WIDTH - 300, HEIGHT - 50))
